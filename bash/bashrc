@@ -31,7 +31,16 @@ alias fzfhidden='find . | fzp'
 
 alias difft=difftastic
 
-alias status='echoandrun git fetch; git status'
+alias status='echoandrun git fetch && git status'
+alias main='git switch --no-merge main && git pull --ff-only --no-rebase'
+
+alias opc-continue='opencode --continue'
+opc-fork() {
+    case "${1-}" in  # check if session id provided
+        ses_*) opencode --fork -s "$@" ;;
+        *) opencode --fork --continue "$@" ;;
+    esac
+}
 
 alias bell="printf '\a'"
 # Add an "alert" alias for long running commands (from Ubuntu default bashrc)

@@ -6,22 +6,17 @@ vim.pack.add({
 	"https://github.com/metalelf0/kintsugi-nvim",
 })
 
+---@type string
+local _current_colorscheme = ''
 local function _set(name)
+        if name == _current_colorscheme then return end
         vim.cmd.colorscheme(name)
+        _current_colorscheme = name
         print(name)
 end
 
 ---@diagnostic disable-next-line: unused-local, unused-function
 local function nvim_default() _set('default') end
-
-local kana = {
-	-- function() _set("kanagawa") end,  -- same as 'wave'
-	function() _set("kanagawa-wave") end,
-	function() _set("kanagawa-dragon") end,
-	-- function() _set("kanagawa-lotus") end,  -- light mode
-}
-
-local function mela() _set("melange") end
 
 local function gruv_setup(transparent, contrast)
         return function()
@@ -49,65 +44,69 @@ local function gruv_setup(transparent, contrast)
         end  -- gruvbox
 end  -- gruvbox
 
-local gruv = {
-        gruv_setup(0, "medium"),
-        gruv_setup(1, "hard"),
-        -- gruv_setup(2, "soft"),
+local scheme_list = {
+    -- ordering / index keys
+    "catppuccin",
+    "kanagawa-wave",
+    "kanagawa-dragon",
+    "gruvbox-material-medium",
+    "gruvbox-material-hard",
+    "kintsugi-flared",
+    "melange",
+
+    -- keyed/named lookups
+    ["catppuccin"] = function() _set("catppuccin") end,  -- same as mocha?
+    ["kanagawa-wave"] = function() _set("kanagawa-wave") end,
+    ["kanagawa-dragon"] = function() _set("kanagawa-dragon") end,
+    ["gruvbox-material-medium"] = gruv_setup(0, "medium"),
+    ["gruvbox-material-hard"] = gruv_setup(1, "hard"),
+    -- ["gruvbox-material-soft"] = gruv_setup(2, "soft"),
+    ["kintsugi-flared"] = function() _set("kintsugi-flared") end,
+    -- ["kintsugi-dark"] = function() _set("kintsugi-dark") end,
+    ["melange"] = function() _set("melange") end,
 }
 
-local catpuc = {
-        function() _set('catppuccin') end,  -- same as mocha?
-        -- function() _set('catppuccin-latte) end,  -- light mode
-        -- function() _set('catppuccin-frappe') end,
-        -- function() _set('catppuccin-macchiato') end,
-        -- function() _set('catppuccin-mocha') end,
-        -- function() _set('habamax') end,
-        -- opts = { auto_integrations = true }
-}
 
-local kint = {
-        -- function() _set("kintsugi-dark") end,
-        function() _set("kintsugi-flared") end,
-}
-
-
-local batches = {catpuc, kana, gruv, kint, mela}
-local scheme_list = vim.iter(batches):flatten():map(
-    function (item)
-        return type(item) == "string" and function() _set(item) end or item
-    end
-):totable()
-
-
----@param start number | nil
+---@param start string | nil
 ---@return table
 local function create_colorscheme_iterator(start)
-    local i = start or 1  -- kanagawa-wave
+    local i = 1
+    if start then
+        local found = false
+        for index, name in ipairs(scheme_list) do
+            if name == start then
+                i = index
+                found = true
+                break
+            end
+        end
+        assert(found, "Unknown colorscheme: " .. start)
+    end
     return {
-        current = function() scheme_list[i]() end,
+        current = function() scheme_list[scheme_list[i]]() end,
         next = function()
             i = 1 + i % #scheme_list
-            scheme_list[i]()
+            scheme_list[scheme_list[i]]()
         end,
         prev = function()
             i = (i > 1) and i - 1 or #scheme_list
-            scheme_list[i]()
+            scheme_list[scheme_list[i]]()
         end,
     }
 end
 
 
-gruv[1]()  -- gruvbox has special setup that needs to happen always?; unclear
+scheme_list["gruvbox-material-medium"]()  -- gruvbox has special setup that needs to happen always?; unclear
 vim.cmd("redraw")  -- redraw UI to clear command/message output
 
 
 local default_color_iter = create_colorscheme_iterator()
 default_color_iter.next()  -- start off with default+1
 
-local c_color_iter = create_colorscheme_iterator(4)
-local py_color_iter = create_colorscheme_iterator(2)
-local lua_color_iter = create_colorscheme_iterator(2)
-local md_color_iter = create_colorscheme_iterator(1)
+local c_color_iter = create_colorscheme_iterator("gruvbox-material-medium")
+local py_color_iter = create_colorscheme_iterator("kanagawa-wave")
+local lua_color_iter = create_colorscheme_iterator("kanagawa-wave")
+local md_color_iter = create_colorscheme_iterator("catppuccin")
 
 local color_iterators = {
     py = py_color_iter,
@@ -121,7 +120,16 @@ local color_iterators = {
     md = md_color_iter,
 }
 
+local noop_color_iter = {
+    current = function() end,
+    next = function() end,
+    prev = function() end,
+}
+
 local function get_color_iterator()
+    if vim.bo.buftype == "terminal" then
+        return noop_color_iter
+    end
     local extension = vim.fn.expand('%:e')
     return color_iterators[extension] or default_color_iter
 end
@@ -143,4 +151,3 @@ vim.keymap.set(
         function() return get_color_iterator().prev() end,
         { desc = "previous [C]olorscheme" }
 )
-
